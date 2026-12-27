@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.DS_Store
+*.log
+
+# Dados locais do site (pedidos, fotos enviadas e configurações)
+.data
+uploads/*
+!uploads/.gitkeep

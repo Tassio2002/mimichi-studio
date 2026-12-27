@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-brand-cream font-body text-brand-charcoal antialiased;
+  }
+}
+
+@layer utilities {
+  .dots-bg {
+    background-image:
+      radial-gradient(rgba(255, 77, 142, 0.18) 1.5px, transparent 1.5px),
+      radial-gradient(rgba(0, 182, 199, 0.14) 1.5px, transparent 1.5px);
+    background-position:
+      0 0,
+      14px 14px;
+    background-size: 28px 28px;
+  }
+}
