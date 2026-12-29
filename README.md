@@ -103,9 +103,9 @@ O token da SuperFrete fica só no servidor e nunca é enviado ao navegador.
 |---|---|---|
 | Pix | InfinitePay | Link de pagamento da InfinitePay (`payment_methods_enabled: ["pix"]`). A página da InfinitePay sempre mostra o cartão também; não é possível esconder o cartão no link. |
 | Cartão de crédito até 12x | InfinitePay | Link de pagamento da InfinitePay com cartão; o parcelamento e os juros são calculados na página do provedor. |
-| Boleto bancário | Mercado Pago | Checkout Pro com todos os outros meios excluídos; o boleto vence em 3 dias. |
+| Boleto bancário | Mercado Pago | Checkout Pro com os outros meios excluídos; o boleto vence em 3 dias. O Mercado Pago não permite excluir "Dinheiro em conta", então ele também aparece nessa tela. |
 | Linha de Crédito Mercado Pago | Mercado Pago | Checkout Pro com `purpose: onboarding_credits`; o cliente entra na conta Mercado Pago e escolhe as parcelas. |
-| Débito Caixa | Mercado Pago | Checkout Pro limitado a cartão de débito. Atenção: o **débito virtual CAIXA** do Mercado Pago só aparece no Checkout Transparente (embutido no site), não no Checkout Pro redirecionado. |
+| Débito Caixa | Mercado Pago | Checkout Pro limitado a cartão de débito (o Mercado Pago sempre mostra "Dinheiro em conta" junto). Atenção: o **débito virtual CAIXA** do Mercado Pago só aparece no Checkout Transparente (embutido no site), não no Checkout Pro redirecionado. |
 
 - Preços e fretes são recalculados **no servidor** no momento do pagamento; o valor cobrado não vem do navegador.
 - O pedido só é marcado como pago depois que o servidor confirma no provedor: no Mercado Pago pelo `GET /v1/payments/:id`, e na InfinitePay pelo `POST /payment_check` (o webhook da InfinitePay não tem assinatura).

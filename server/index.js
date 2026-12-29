@@ -419,6 +419,8 @@ async function createMercadoPagoPreference(order, cfg, baseUrl) {
     items.push({ title: "Frete", quantity: 1, currency_id: "BRL", unit_price: freightCents / 100 });
   }
 
+  // O Mercado Pago não deixa excluir "Dinheiro em conta" (account_money):
+  // se ele for enviado em excluded_payment_types, a preferência é recusada.
   const paymentMethods = { installments: 12 };
   const exclude = (types) => types.map((id) => ({ id }));
   if (method === "boleto") {
@@ -426,7 +428,6 @@ async function createMercadoPagoPreference(order, cfg, baseUrl) {
       "credit_card",
       "debit_card",
       "bank_transfer",
-      "account_money",
       "prepaid_card",
       "digital_currency",
       "voucher_card",
@@ -437,7 +438,6 @@ async function createMercadoPagoPreference(order, cfg, baseUrl) {
       "credit_card",
       "ticket",
       "bank_transfer",
-      "account_money",
       "prepaid_card",
       "digital_currency",
       "voucher_card",
