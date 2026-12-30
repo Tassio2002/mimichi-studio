@@ -1,14 +1,91 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { adminApi, uploadPhoto } from "../lib/api";
 import { useSite } from "../lib/site";
 import { useToast } from "../lib/toast";
 import { PRODUCT_ORDER, type ProductSlug } from "../lib/config";
-import { AdminCard, AdminInput, AdminLabel, AdminTextArea, SaveButton } from "./ui";
-import type { ProductPageSettings } from "../lib/types";
+import {
+  AdminCard,
+  AdminInput,
+  AdminLabel,
+  AdminTextArea,
+  SaveButton,
+  SmallButton,
+} from "./ui";
+import type {
+  ProductFormField,
+  ProductFormFieldType,
+  ProductFormSettings,
+  ProductPageSettings,
+} from "../lib/types";
 
-type Pages = Record<ProductSlug, Required<Pick<ProductPageSettings, "longDesc" | "includes" | "photos">> & { measures: { height: string; weight: string } }>;
+interface FormDraft {
+  title: string;
+  description: string;
+  fields: ProductFormField[];
+}
+
+interface PageDraft {
+  longDesc: string;
+  includes: string[];
+  measures: { height: string; weight: string };
+  photos: string[];
+  form: FormDraft;
+}
+
+type Pages = Record<ProductSlug, PageDraft>;
+
+const FIELD_TYPES: { value: ProductFormFieldType; label: string }[] = [
+  { value: "short", label: "Resposta curta" },
+  { value: "paragraph", label: "Parágrafo" },
+  { value: "choice", label: "Múltipla escolha" },
+  { value: "checkboxes", label: "Caixas de seleção" },
+  { value: "dropdown", label: "Lista suspensa" },
+  { value: "date", label: "Data" },
+];
+
+const TYPE_VALUES = FIELD_TYPES.map((item) => item.value);
+
+const hasOptions = (type: ProductFormFieldType) =>
+  type === "choice" || type === "checkboxes" || type === "dropdown";
+
+function newField(): ProductFormField {
+  return {
+    id: `campo-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+    label: "",
+    type: "short",
+    options: [],
+    required: false,
+  };
+}
+
+function normalizeField(raw: unknown): ProductFormField | null {
+  if (!raw || typeof raw !== "object") return null;
+  const field = raw as Partial<ProductFormField>;
+  const type = TYPE_VALUES.includes(field.type as ProductFormFieldType)
+    ? (field.type as ProductFormFieldType)
+    : "short";
+  return {
+    id: typeof field.id === "string" && field.id ? field.id : newField().id,
+    label: typeof field.label === "string" ? field.label : "",
+    type,
+    options: Array.isArray(field.options)
+      ? field.options.filter((item): item is string => typeof item === "string")
+      : [],
+    required: field.required === true,
+  };
+}
+
+function normalizeForm(raw: ProductFormSettings | undefined): FormDraft {
+  return {
+    title: raw?.title ?? "",
+    description: raw?.description ?? "",
+    fields: Array.isArray(raw?.fields)
+      ? raw.fields.map(normalizeField).filter((field): field is ProductFormField => field !== null)
+      : [],
+  };
+}
 
 function normalize(source: Record<string, ProductPageSettings>): Pages {
   return Object.fromEntries(
@@ -23,6 +100,7 @@ function normalize(source: Record<string, ProductPageSettings>): Pages {
           includes: [...includes, "", "", ""].slice(0, Math.max(3, includes.length)),
           measures: { height: page.measures?.height ?? "", weight: page.measures?.weight ?? "" },
           photos: Array.isArray(page.photos) ? page.photos.filter(Boolean) : [],
+          form: normalizeForm(page.form),
         },
       ];
     }),
@@ -41,6 +119,78 @@ export default function ProductsTab({ code }: { code: string }) {
 
   const update = (slug: ProductSlug, patch: Partial<Pages[ProductSlug]>) =>
     setPages((current) => ({ ...current, [slug]: { ...current[slug], ...patch } }));
+
+  const updateForm = (slug: ProductSlug, patch: Partial<FormDraft>) =>
+    setPages((current) => ({
+      ...current,
+      [slug]: { ...current[slug], form: { ...current[slug].form, ...patch } },
+    }));
+
+  const updateField = (
+    slug: ProductSlug,
+    fieldId: string,
+    patch: Partial<ProductFormField>,
+  ) =>
+    setPages((current) => ({
+      ...current,
+      [slug]: {
+        ...current[slug],
+        form: {
+          ...current[slug].form,
+          fields: current[slug].form.fields.map((field) =>
+            field.id === fieldId ? { ...field, ...patch } : field,
+          ),
+        },
+      },
+    }));
+
+  const addField = (slug: ProductSlug) =>
+    setPages((current) => ({
+      ...current,
+      [slug]: {
+        ...current[slug],
+        form: {
+          ...current[slug].form,
+          fields: [...current[slug].form.fields, newField()],
+        },
+      },
+    }));
+
+  const removeField = (slug: ProductSlug, fieldId: string) =>
+    setPages((current) => ({
+      ...current,
+      [slug]: {
+        ...current[slug],
+        form: {
+          ...current[slug].form,
+          fields: current[slug].form.fields.filter((field) => field.id !== fieldId),
+        },
+      },
+    }));
+
+  const duplicateField = (slug: ProductSlug, fieldId: string) =>
+    setPages((current) => {
+      const fields = current[slug].form.fields;
+      const index = fields.findIndex((field) => field.id === fieldId);
+      if (index < 0) return current;
+      const copy: ProductFormField = {
+        ...fields[index],
+        id: newField().id,
+        options: [...(fields[index].options ?? [])],
+      };
+      const next = [...fields.slice(0, index + 1), copy, ...fields.slice(index + 1)];
+      return { ...current, [slug]: { ...current[slug], form: { ...current[slug].form, fields: next } } };
+    });
+
+  const moveField = (slug: ProductSlug, fieldId: string, direction: -1 | 1) =>
+    setPages((current) => {
+      const fields = [...current[slug].form.fields];
+      const index = fields.findIndex((field) => field.id === fieldId);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= fields.length) return current;
+      [fields[index], fields[target]] = [fields[target], fields[index]];
+      return { ...current, [slug]: { ...current[slug], form: { ...current[slug].form, fields } } };
+    });
 
   const upload = async (slug: ProductSlug, files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -80,6 +230,7 @@ export default function ProductsTab({ code }: { code: string }) {
     <div className="space-y-5" data-code={code}>
       {PRODUCT_ORDER.map((slug) => {
         const page = pages[slug];
+        const form = page.form;
         return (
           <AdminCard key={slug} className="space-y-4">
             <h3 className="font-display text-base font-extrabold">{t(`products.${slug}.name`)}</h3>
@@ -185,6 +336,201 @@ export default function ProductsTab({ code }: { code: string }) {
                   }
                 />
               </label>
+            </div>
+
+            {/* Formulário personalizado deste produto */}
+            <div className="rounded-2xl border-2 border-dashed border-brand-charcoal bg-brand-cream p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-brand-pink">
+                Formulário personalizado
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Crie as perguntas que o cliente responde ao pedido deste produto. Funciona como um
+                formulário do Google: adicione perguntas, escolha o tipo e marque as obrigatórias.
+              </p>
+
+              <label className="mt-3 block">
+                <AdminLabel>Título do formulário (opcional)</AdminLabel>
+                <AdminInput
+                  value={form.title}
+                  placeholder={t(`products.${slug}.name`)}
+                  onChange={(e) => updateForm(slug, { title: e.target.value })}
+                />
+              </label>
+
+              <label className="mt-3 block">
+                <AdminLabel>Descrição (opcional)</AdminLabel>
+                <AdminTextArea
+                  rows={2}
+                  value={form.description}
+                  placeholder="Ex.: Responda para personalizarmos seu pedido do jeitinho que você quer."
+                  onChange={(e) => updateForm(slug, { description: e.target.value })}
+                />
+              </label>
+
+              {form.fields.length === 0 && (
+                <p className="mt-3 rounded-xl bg-white px-3 py-2 text-xs text-muted">
+                  Nenhuma pergunta ainda. Clique em “+ adicionar pergunta” para começar.
+                </p>
+              )}
+
+              <div className="mt-3 space-y-3">
+                {form.fields.map((field, index) => (
+                  <div
+                    key={field.id}
+                    className="space-y-2 rounded-2xl border-2 border-brand-charcoal/40 bg-white p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-xs font-bold uppercase tracking-wide text-brand-charcoal/60">
+                        Pergunta {index + 1}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <SmallButton
+                          ariaLabel="Mover para cima"
+                          onClick={() => moveField(slug, field.id, -1)}
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </SmallButton>
+                        <SmallButton
+                          ariaLabel="Mover para baixo"
+                          onClick={() => moveField(slug, field.id, 1)}
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </SmallButton>
+                        <SmallButton
+                          ariaLabel="Duplicar pergunta"
+                          onClick={() => duplicateField(slug, field.id)}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </SmallButton>
+                        <SmallButton
+                          ariaLabel="Excluir pergunta"
+                          tone="danger"
+                          onClick={() => removeField(slug, field.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </SmallButton>
+                      </div>
+                    </div>
+
+                    <AdminInput
+                      value={field.label}
+                      placeholder="Pergunta (ex.: Qual o nome para gravar na peça?)"
+                      onChange={(e) => updateField(slug, field.id, { label: e.target.value })}
+                    />
+
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="min-w-[220px] flex-1">
+                        <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-brand-charcoal/60">
+                          Tipo de resposta
+                        </span>
+                        <div
+                          role="radiogroup"
+                          aria-label="Tipo de resposta"
+                          className="flex flex-wrap gap-1.5"
+                        >
+                          {FIELD_TYPES.map((item) => {
+                            const active = field.type === item.value;
+                            return (
+                              <button
+                                key={item.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                onClick={() => {
+                                  if (active) return;
+                                  updateField(slug, field.id, {
+                                    type: item.value,
+                                    options:
+                                      hasOptions(item.value) && (field.options?.length ?? 0) === 0
+                                        ? ["Opção 1"]
+                                        : field.options ?? [],
+                                  });
+                                }}
+                                className={`rounded-full border-2 border-brand-charcoal px-3 py-1.5 text-xs font-bold transition-colors ${
+                                  active
+                                    ? "bg-brand-pink text-white"
+                                    : "bg-white text-brand-charcoal hover:bg-brand-light-pink"
+                                }`}
+                              >
+                                {item.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <label className="flex h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-brand-charcoal">
+                        <input
+                          type="checkbox"
+                          checked={field.required === true}
+                          onChange={(e) =>
+                            updateField(slug, field.id, { required: e.target.checked })
+                          }
+                          className="h-4 w-4 accent-brand-pink"
+                        />
+                        Obrigatória
+                      </label>
+                    </div>
+
+                    {hasOptions(field.type) && (
+                      <div>
+                        <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-brand-charcoal/60">
+                          Opções
+                        </span>
+                        <div className="space-y-2">
+                          {(field.options ?? []).map((option, optionIndex) => (
+                            <div key={optionIndex} className="flex items-center gap-2">
+                              <AdminInput
+                                value={option}
+                                placeholder={`Opção ${optionIndex + 1}`}
+                                onChange={(e) => {
+                                  const options = [...(field.options ?? [])];
+                                  options[optionIndex] = e.target.value;
+                                  updateField(slug, field.id, { options });
+                                }}
+                              />
+                              <SmallButton
+                                ariaLabel="Remover opção"
+                                onClick={() =>
+                                  updateField(slug, field.id, {
+                                    options: (field.options ?? []).filter(
+                                      (_, i) => i !== optionIndex,
+                                    ),
+                                  })
+                                }
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </SmallButton>
+                            </div>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateField(slug, field.id, {
+                              options: [
+                                ...(field.options ?? []),
+                                `Opção ${(field.options?.length ?? 0) + 1}`,
+                              ],
+                            })
+                          }
+                          className="mt-2 text-xs font-bold text-brand-pink hover:underline"
+                        >
+                          + adicionar opção
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => addField(slug)}
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-dashed border-brand-charcoal bg-white px-4 py-2.5 font-display text-sm font-bold text-brand-charcoal transition-colors hover:bg-brand-light-pink"
+              >
+                <Plus className="h-4 w-4" />
+                Adicionar pergunta
+              </button>
             </div>
           </AdminCard>
         );

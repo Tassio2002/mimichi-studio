@@ -18,7 +18,7 @@ import { useCart } from "../lib/cart";
 import { CONFIG, DEFAULT_PET_TYPE, DEFAULT_QUOTE_PRODUCT, PRODUCT_ORDER, type ProductSlug } from "../lib/config";
 import { brl } from "../lib/format";
 import { cartSummary, unitPriceOf } from "../lib/pricing";
-import type { PetType, QuotePet } from "../lib/types";
+import type { ItemAnswer, PetType, QuotePet } from "../lib/types";
 
 const OPTION_KEYS = ["base", "ring", "nameOnBase", "wings", "outfit", "extraAccessory"];
 const EMPTY_OPTIONS: Record<string, boolean> = Object.fromEntries(
@@ -31,6 +31,7 @@ const makePet = (id: number, product: ProductSlug): QuotePet => ({
   type: DEFAULT_PET_TYPE as PetType,
   name: "",
   options: { ...EMPTY_OPTIONS },
+  answers: {},
   photos: [],
   uploading: false,
 });
@@ -42,7 +43,7 @@ export default function QuoteSection({
 }: {
   initialProduct?: ProductSlug;
 }) {
-  const { t, pricing, waLink } = useSite();
+  const { t, pricing, productPages, waLink } = useSite();
   const toast = useToast();
   const navigate = useNavigate();
   const { addItems } = useCart();
@@ -76,10 +77,40 @@ export default function QuoteSection({
         const options = Object.fromEntries(
           Object.keys(pet.options).map((key) => [key, allowed.includes(key) ? pet.options[key] : false]),
         );
-        return { ...pet, product: slug, options };
+        return { ...pet, product: slug, options, answers: {} };
       }),
     );
   };
+
+  const formOf = (slug: ProductSlug) => productPages[slug]?.form;
+
+  const formFieldsOf = (slug: ProductSlug) =>
+    (formOf(slug)?.fields ?? []).filter((field) => field.label.trim());
+
+  const answerValue = (pet: QuotePet, fieldId: string) => {
+    const raw = pet.answers[fieldId];
+    if (Array.isArray(raw)) return raw.filter(Boolean).join(", ");
+    return typeof raw === "string" ? raw.trim() : "";
+  };
+
+  const updateAnswer = (petId: number, fieldId: string, value: string | string[]) =>
+    setPets((list) =>
+      list.map((pet) =>
+        pet.id === petId ? { ...pet, answers: { ...pet.answers, [fieldId]: value } } : pet,
+      ),
+    );
+
+  const answersOf = (pet: QuotePet): ItemAnswer[] =>
+    formFieldsOf(pet.product)
+      .map((field) => ({ label: field.label.trim(), value: answerValue(pet, field.id) }))
+      .filter((answer) => answer.label && answer.value);
+
+  const hasMissingAnswer = () =>
+    pets.some((pet) =>
+      formFieldsOf(pet.product).some(
+        (field) => field.required && !answerValue(pet, field.id),
+      ),
+    );
 
   const productByPet = (id: number) => {
     const pet = pets.find((item) => item.id === id);
@@ -162,6 +193,10 @@ export default function QuoteSection({
       setError(t("quote.required.petName"));
       return;
     }
+    if (hasMissingAnswer()) {
+      setError(t("products.detail.formRequired"));
+      return;
+    }
     setError(null);
     addItems(
       pets.map((pet) => ({
@@ -170,6 +205,7 @@ export default function QuoteSection({
         name: pet.name.trim(),
         options: { ...pet.options },
         photos: pet.photos.map((photo) => photo.url),
+        answers: answersOf(pet),
       })),
     );
     toast.success(t("cart.added"));
@@ -188,6 +224,7 @@ export default function QuoteSection({
         }),
       );
       lines.push(t("quote.message.itemOptions", { options: optionsSummary(pet) || t("quote.message.none") }));
+      answersOf(pet).forEach((answer) => lines.push(`${answer.label}: ${answer.value}`));
     });
     if (discount > 0) lines.push(t("quote.message.discount", { value: brl(discount) }));
     lines.push(t("quote.message.count", { count: String(count) }));
@@ -201,6 +238,10 @@ export default function QuoteSection({
   const sendWhatsapp = () => {
     if (pets.some((pet) => !pet.name.trim())) {
       setError(t("quote.required.petName"));
+      return;
+    }
+    if (hasMissingAnswer()) {
+      setError(t("products.detail.formRequired"));
       return;
     }
     setError(null);
@@ -227,6 +268,7 @@ export default function QuoteSection({
           (key) => pet.options[key] || (key === "base" && pet.options.nameOnBase),
         ),
         photos: pet.photos.map((photo) => photo.url),
+        answers: answersOf(pet),
         unitPrice: unitPrice(pet),
       })),
     }).catch((e) => {
@@ -291,6 +333,8 @@ export default function QuoteSection({
                 const product = pricing.products[pet.product];
                 const allowed = optionsOf(pet.product);
                 const single = product?.singleChoice === true;
+                const form = formOf(pet.product);
+                const formFields = formFieldsOf(pet.product);
                 return (
                   <div
                     key={pet.id}
@@ -437,6 +481,120 @@ export default function QuoteSection({
                       <p className="mt-2 text-xs font-semibold text-brand-purple">
                         {t("quote.productNote.acessorios")}
                       </p>
+                    )}
+
+                    {/* Formulário personalizado do produto */}
+                    {formFields.length > 0 && (
+                      <div className="mt-4 rounded-2xl border-2 border-brand-charcoal bg-white p-4">
+                        <p className="font-display text-sm font-extrabold uppercase tracking-wide text-brand-pink">
+                          {form?.title?.trim() || t("products.detail.formTitle")}
+                        </p>
+                        {form?.description?.trim() && (
+                          <p className="mt-1 text-xs text-muted">{form.description}</p>
+                        )}
+                        <div className="mt-3 space-y-3">
+                          {formFields.map((field) => {
+                            const value = answerValue(pet, field.id);
+                            const selectedValues = Array.isArray(pet.answers[field.id])
+                              ? (pet.answers[field.id] as string[])
+                              : [];
+                            const inputClass =
+                              "h-11 w-full rounded-2xl border-2 border-brand-charcoal bg-white px-3 font-body text-sm text-brand-charcoal outline-none focus:ring-2 focus:ring-brand-pink";
+                            const options = (field.options ?? []).filter((option) => option.trim());
+                            return (
+                              <div key={field.id}>
+                                <p className="mb-1 block text-xs font-semibold text-brand-charcoal/70">
+                                  {field.label.trim()}
+                                  {field.required && <span className="text-brand-pink"> *</span>}
+                                </p>
+                                {field.type === "short" && (
+                                  <input
+                                    type="text"
+                                    value={value}
+                                    onChange={(e) => updateAnswer(pet.id, field.id, e.target.value)}
+                                    className={inputClass}
+                                  />
+                                )}
+                                {field.type === "paragraph" && (
+                                  <textarea
+                                    rows={3}
+                                    value={value}
+                                    onChange={(e) => updateAnswer(pet.id, field.id, e.target.value)}
+                                    className="w-full rounded-2xl border-2 border-brand-charcoal bg-white px-3 py-2 font-body text-sm text-brand-charcoal outline-none focus:ring-2 focus:ring-brand-pink"
+                                  />
+                                )}
+                                {field.type === "date" && (
+                                  <input
+                                    type="date"
+                                    value={value}
+                                    onChange={(e) => updateAnswer(pet.id, field.id, e.target.value)}
+                                    className={inputClass}
+                                  />
+                                )}
+                                {field.type === "dropdown" && (
+                                  <select
+                                    value={value}
+                                    onChange={(e) => updateAnswer(pet.id, field.id, e.target.value)}
+                                    className={inputClass}
+                                  >
+                                    <option value="">Escolha uma opção</option>
+                                    {options.map((option, index) => (
+                                      <option key={`${option}-${index}`} value={option}>
+                                        {option}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                                {(field.type === "choice" || field.type === "checkboxes") && (
+                                  <div className="mt-1 flex flex-wrap gap-2">
+                                    {options.map((option, index) => {
+                                      const checked =
+                                        field.type === "choice"
+                                          ? value === option
+                                          : selectedValues.includes(option);
+                                      return (
+                                        <button
+                                          key={`${option}-${index}`}
+                                          type="button"
+                                          role={field.type === "choice" ? "radio" : "checkbox"}
+                                          aria-checked={checked}
+                                          onClick={() => {
+                                            if (field.type === "choice") {
+                                              updateAnswer(pet.id, field.id, checked ? "" : option);
+                                            } else {
+                                              updateAnswer(
+                                                pet.id,
+                                                field.id,
+                                                checked
+                                                  ? selectedValues.filter((item) => item !== option)
+                                                  : [...selectedValues, option],
+                                              );
+                                            }
+                                          }}
+                                          className={`flex items-center gap-2 rounded-xl border-2 border-brand-charcoal px-3 py-2 text-left text-sm font-semibold transition-all ${
+                                            checked
+                                              ? "bg-brand-light-pink shadow-comic-sm"
+                                              : "bg-white hover:bg-brand-light-pink/60"
+                                          }`}
+                                        >
+                                          <span
+                                            className={`flex h-4 w-4 shrink-0 items-center justify-center border-2 border-brand-charcoal ${
+                                              field.type === "choice" ? "rounded-full" : "rounded-[5px]"
+                                            } ${checked ? "bg-brand-teal text-white" : "bg-white"}`}
+                                          >
+                                            {checked && <Check className="h-3 w-3" />}
+                                          </span>
+                                          {option}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
                     )}
 
                     {/* Fotos do pet */}

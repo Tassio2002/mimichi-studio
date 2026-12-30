@@ -337,6 +337,18 @@ export default function OrderPage() {
                               {item.options.map((option) => t(`quote.option.${option}`)).join(", ")}
                             </p>
                           )}
+                          {(item.answers ?? []).length > 0 && (
+                            <ul className="mt-1 space-y-0.5 text-xs text-muted">
+                              {(item.answers ?? []).map((answer, answerIndex) => (
+                                <li key={`${answer.label}-${answerIndex}`}>
+                                  <span className="font-semibold text-brand-charcoal">
+                                    {answer.label}:
+                                  </span>{" "}
+                                  {answer.value}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
                         <span className="shrink-0 font-display text-sm font-extrabold">
                           {brl(item.unit_price)}

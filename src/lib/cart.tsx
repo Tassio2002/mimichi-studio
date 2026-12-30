@@ -9,7 +9,7 @@ import {
 } from "react";
 import type { ProductSlug } from "./config";
 import { OPTION_KEYS } from "./pricing";
-import type { PetType } from "./types";
+import type { ItemAnswer, PetType } from "./types";
 
 export interface CartItem {
   id: string;
@@ -18,6 +18,7 @@ export interface CartItem {
   name: string;
   options: Record<string, boolean>;
   photos: string[];
+  answers: ItemAnswer[];
 }
 
 type NewCartItem = Omit<CartItem, "id">;
@@ -64,6 +65,14 @@ function loadCart(): CartItem[] {
         name: item.name,
         options: { ...freshOptions(), ...(item.options ?? {}) },
         photos: Array.isArray(item.photos) ? item.photos.filter((url) => typeof url === "string") : [],
+        answers: Array.isArray(item.answers)
+          ? item.answers
+              .filter(
+                (answer): answer is ItemAnswer =>
+                  Boolean(answer) && typeof answer.label === "string" && typeof answer.value === "string",
+              )
+              .map((answer) => ({ label: answer.label, value: answer.value }))
+          : [],
       }));
   } catch {
     return [];
@@ -90,6 +99,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ...item,
         id: newId(),
         options: { ...freshOptions(), ...item.options },
+        answers: Array.isArray(item.answers) ? item.answers : [],
       }));
       return [...current, ...added];
     });

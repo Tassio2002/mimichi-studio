@@ -488,6 +488,8 @@ export const DEFAULT_TEXT: Record<string, string> = {
   "admin.products.photosHint": "Estas fotos aparecem na página do produto.",
   "admin.products.measureHeight": "Altura",
   "admin.products.measureWeight": "Peso",
+  "products.detail.formTitle": "Personalize seu pedido",
+  "products.detail.formRequired": "Preencha as perguntas obrigatórias para continuar.",
   "admin.orders.empty": "Nenhum pedido ainda.",
   "admin.orders.product": "Produto",
   "admin.orders.pets": "Pets",

@@ -134,6 +134,16 @@ function OrderCard({ order }: { order: AdminOrder }) {
                       {item.options.map((option) => t(`quote.option.${option}`)).join(", ")}
                     </p>
                   )}
+                  {(item.answers ?? []).length > 0 && (
+                    <ul className="mt-1 space-y-0.5 text-xs text-muted">
+                      {(item.answers ?? []).map((answer, answerIndex) => (
+                        <li key={`${answer.label}-${answerIndex}`}>
+                          <span className="font-semibold text-brand-charcoal">{answer.label}:</span>{" "}
+                          {answer.value}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {item.shipping && (
                     <p className="mt-1 flex items-center gap-1 text-xs text-muted">
                       <Truck className="h-3.5 w-3.5" />

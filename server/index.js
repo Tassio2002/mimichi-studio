@@ -689,6 +689,7 @@ function orderMessage(order) {
     lines.push(
       `• ${item.product_name} — ${item.name} (${item.unit_price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})`,
     );
+    (item.answers || []).forEach((answer) => lines.push(`  ${answer.label}: ${answer.value}`));
     if (item.shipping) {
       lines.push(
         `  Frete: ${item.shipping.company ? `${item.shipping.company} · ` : ""}${item.shipping.name} — ${item.shipping.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
@@ -810,6 +811,19 @@ app.post("/api/orders/checkout", async (req, res) => {
     const photos = Array.isArray(item.photos)
       ? item.photos.filter((url) => typeof url === "string" && url.startsWith("/uploads/")).slice(0, 10)
       : [];
+    const answers = Array.isArray(item.answers)
+      ? item.answers
+          .filter(
+            (answer) =>
+              answer &&
+              typeof answer.label === "string" &&
+              typeof answer.value === "string" &&
+              answer.label.trim() &&
+              answer.value.trim(),
+          )
+          .slice(0, 40)
+          .map((answer) => ({ label: text(answer.label, 200), value: text(answer.value, 1000) }))
+      : [];
     const choice = item.shipping ?? {};
     items.push({
       product: slug,
@@ -818,6 +832,7 @@ app.post("/api/orders/checkout", async (req, res) => {
       name: petName,
       options: Object.keys(options).filter((key) => options[key]),
       photos,
+      answers,
       unit_price: unitPriceOf(slug, options, pricing),
       shipping_choice: {
         service_id: Number(choice.service_id) || 0,
@@ -916,6 +931,7 @@ app.post("/api/orders/checkout", async (req, res) => {
       name: item.name,
       options: item.options,
       photos: item.photos,
+      answers: item.answers,
       unitPrice: item.unit_price,
       shipping: item.shipping,
     })),

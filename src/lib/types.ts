@@ -7,12 +7,40 @@ export interface UploadedPhoto {
   path: string;
 }
 
+export interface ItemAnswer {
+  label: string;
+  value: string;
+}
+
+export type ProductFormFieldType =
+  | "short"
+  | "paragraph"
+  | "choice"
+  | "checkboxes"
+  | "dropdown"
+  | "date";
+
+export interface ProductFormField {
+  id: string;
+  label: string;
+  type: ProductFormFieldType;
+  options?: string[];
+  required?: boolean;
+}
+
+export interface ProductFormSettings {
+  title?: string;
+  description?: string;
+  fields?: ProductFormField[];
+}
+
 export interface QuotePet {
   id: number;
   product: ProductSlug;
   type: PetType;
   name: string;
   options: Record<string, boolean>;
+  answers: Record<string, string | string[]>;
   photos: UploadedPhoto[];
   uploading: boolean;
 }
@@ -24,6 +52,7 @@ export interface ProductPageSettings {
   includes?: string[];
   measures?: { height?: string; weight?: string };
   photos?: string[];
+  form?: ProductFormSettings;
 }
 
 export interface CatalogPhoto {
@@ -155,6 +184,7 @@ export interface OrderItem {
   name: string;
   options: string[];
   photos: string[];
+  answers?: ItemAnswer[];
   unit_price: number;
   shipping?: OrderShipping;
 }

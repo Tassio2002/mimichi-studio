@@ -182,6 +182,7 @@ export default function CartPage() {
           name: item.name.trim(),
           options: item.options,
           photos: item.photos,
+          answers: item.answers ?? [],
           shipping: {
             service_id: option?.id ?? 0,
             name: option?.name ?? "",
@@ -230,6 +231,7 @@ export default function CartPage() {
           name: item.name,
         }),
       );
+      (item.answers ?? []).forEach((answer) => lines.push(`${answer.label}: ${answer.value}`));
       const option = selected[item.id];
       if (option) {
         lines.push(
@@ -320,6 +322,18 @@ export default function CartPage() {
                               <p className="mt-1 text-xs text-muted">
                                 {selectedOptions.map((key) => t(`quote.option.${key}`)).join(", ")}
                               </p>
+                            )}
+                            {(item.answers ?? []).length > 0 && (
+                              <ul className="mt-1 space-y-0.5 text-xs text-muted">
+                                {(item.answers ?? []).map((answer, index) => (
+                                  <li key={`${answer.label}-${index}`}>
+                                    <span className="font-semibold text-brand-charcoal">
+                                      {answer.label}:
+                                    </span>{" "}
+                                    {answer.value}
+                                  </li>
+                                ))}
+                              </ul>
                             )}
                             {item.photos.length > 0 && (
                               <div className="mt-2 flex flex-wrap gap-2">

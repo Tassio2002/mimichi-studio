@@ -108,6 +108,7 @@ export interface CheckoutItemPayload {
   name: string;
   options: Record<string, boolean>;
   photos: string[];
+  answers: { label: string; value: string }[];
   shipping: { service_id: number; name: string; company: string };
 }
 
