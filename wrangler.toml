@@ -1,0 +1,14 @@
+name = "mimichi-studio"
+main = "worker/index.js"
+compatibility_date = "2026-12-21"
+
+# Banco de dados (JSON do site). Em produção no Freebuff Sites o binding vem do painel.
+[[d1_databases]]
+binding = "DB"
+database_name = "mimichi-db"
+database_id = "local"
+
+# Fotos enviadas (orçamento, catálogo e produtos).
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "mimichi-files"

@@ -10,6 +10,7 @@ Precisa do Node.js 18 ou mais recente.
 
 ```bash
 npm install
+cp .dev.vars.example .dev.vars   # e ajuste o ADMIN_CODE se quiser
 npm run dev
 ```
 
@@ -17,14 +18,31 @@ npm run dev
 - Admin: http://localhost:5173/admin
 - Código do admin (padrão): `mimichi123`
 
-Para rodar como fica no ar (item em produção):
+O `npm run dev` roda duas coisas: o Vite (site na porta 5173) e o Worker da API via `wrangler dev` (porta 8787, com D1 e R2 simulados na pasta `.wrangler/`). As variáveis locais ficam em `.dev.vars` (fora do Git).
+
+Para rodar só a API: `npm run dev:api`. Para testar o site pronto no Worker: `npm run build && npx wrangler dev --port 8787` (nesse caso o Worker também serve a pasta `dist/` se você adicionar o binding de assets; no Freebuff isso vem do manifest).
+
+### Publicar no Freebuff Sites
+
+O projeto já está adaptado: a API roda como Worker (`worker/index.js`), os dados ficam no D1 (binding `DB`, tabela `state`) e as fotos no R2 (binding `FILES`). O manifest de deploy fica em `freebuff-site.json`, na pasta acima do projeto.
+
+1. Rode `npm run build` para gerar `dist/`.
+2. Publique pelo painel de Sites do Freebuff (o botão "Manage site").
+3. Configure `ADMIN_CODE` em Sites → Secrets/Variáveis (não use o padrão em produção).
+
+O SQL da tabela é criado sozinho na primeira chamada da API.
+
+### Rodar como servidor Node (VPS, Render, Railway, Vercel)
+
+O servidor Express continua em `server/index.js` e usa `.env`, `.data/db.json` e `uploads/`:
 
 ```bash
+npm run dev:node   # desenvolvimento só com Node (API na porta 8787)
 npm run build
-npm start
+npm start          # tudo em http://localhost:8787
 ```
 
-Tudo fica em http://localhost:8787. Os comandos `npm run build` e `npm start` também são os usados no deploy.
+Se mudar rotas ou regras na API, faça a mesma mudança em `worker/index.js` e em `server/index.js`.
 
 ## Configuração
 
