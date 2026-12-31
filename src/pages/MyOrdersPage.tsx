@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, MessageCircle, Package, Search } from "lucide-react";
+import { ArrowRight, Package, Search } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useSite } from "../lib/site";
@@ -13,7 +13,7 @@ const inputClass =
 const labelClass = "mb-1 block text-xs font-semibold text-brand-charcoal/70";
 
 export default function MyOrdersPage() {
-  const { t, waLink } = useSite();
+  const { t } = useSite();
   const [orderId, setOrderId] = useState("");
   const [contact, setContact] = useState("");
   const [loading, setLoading] = useState(false);
@@ -155,19 +155,6 @@ export default function MyOrdersPage() {
               ))}
             </div>
           )}
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-center">
-            <span className="text-sm text-muted">{t("myOrders.help")}</span>
-            <a
-              href={waLink()}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border-2 border-brand-charcoal bg-brand-whatsapp px-5 py-2.5 font-display text-sm font-bold text-white shadow-comic-sm transition-all hover:-translate-y-0.5"
-            >
-              <MessageCircle className="h-4 w-4" />
-              {t("order.whatsapp")}
-            </a>
-          </div>
         </div>
       </main>
       <Footer />

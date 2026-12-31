@@ -110,6 +110,8 @@ export interface CheckoutItemPayload {
   photos: string[];
   answers: { label: string; value: string }[];
   shipping: { service_id: number; name: string; company: string };
+  // Índice do produto principal no array de itens, quando este item é um upsell.
+  upsellOf?: number;
 }
 
 export interface CheckoutCustomerPayload {

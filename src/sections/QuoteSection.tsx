@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import {
   Check,
   ImagePlus,
-  MessageCircle,
   Plus,
   ShoppingCart,
   Trash2,
@@ -13,7 +12,7 @@ import SectionHeading from "../components/SectionHeading";
 import Reveal from "../components/Reveal";
 import { useSite } from "../lib/site";
 import { useToast } from "../lib/toast";
-import { createLead, uploadPhoto } from "../lib/api";
+import { uploadPhoto } from "../lib/api";
 import { useCart } from "../lib/cart";
 import { CONFIG, DEFAULT_PET_TYPE, DEFAULT_QUOTE_PRODUCT, PRODUCT_ORDER, type ProductSlug } from "../lib/config";
 import { brl } from "../lib/format";
@@ -43,7 +42,7 @@ export default function QuoteSection({
 }: {
   initialProduct?: ProductSlug;
 }) {
-  const { t, pricing, productPages, waLink } = useSite();
+  const { t, pricing, productPages } = useSite();
   const toast = useToast();
   const navigate = useNavigate();
   const { addItems } = useCart();
@@ -51,9 +50,10 @@ export default function QuoteSection({
   const [pets, setPets] = useState<QuotePet[]>(() => [makePet(1, initialProduct)]);
   const nextId = useRef(2);
   const [error, setError] = useState<string | null>(null);
+  const [uploadingField, setUploadingField] = useState<string | null>(null);
 
   const count = pets.length;
-  const uploading = pets.some((pet) => pet.uploading);
+  const uploading = pets.some((pet) => pet.uploading) || uploadingField !== null;
 
   const optionsOf = (slug: ProductSlug) => pricing.products[slug]?.options ?? [];
 
@@ -173,6 +173,47 @@ export default function QuoteSection({
     updatePet(petId, { uploading: false });
   };
 
+  const onAnswerFiles = async (petId: number, fieldId: string, files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const pet = pets.find((item) => item.id === petId);
+    if (!pet) return;
+    const existing = Array.isArray(pet.answers[fieldId]) ? (pet.answers[fieldId] as string[]) : [];
+    const room = CONFIG.maxPhotosPerPet - existing.length;
+    if (room <= 0) return;
+    const selected = Array.from(files).slice(0, room);
+    const key = `${petId}:${fieldId}`;
+    setUploadingField(key);
+    for (const file of selected) {
+      try {
+        const uploaded = await uploadPhoto(file, "leads");
+        setPets((list) =>
+          list.map((item) => {
+            if (item.id !== petId) return item;
+            const current = Array.isArray(item.answers[fieldId])
+              ? (item.answers[fieldId] as string[])
+              : [];
+            return {
+              ...item,
+              answers: { ...item.answers, [fieldId]: [...current, uploaded.url] },
+            };
+          }),
+        );
+      } catch (e) {
+        const code = e instanceof Error ? e.message : "";
+        toast.error(
+          t(
+            code === "size"
+              ? "quote.photos.errorSize"
+              : code === "type"
+                ? "quote.photos.errorType"
+                : "quote.photos.errorGeneric",
+          ),
+        );
+      }
+    }
+    setUploadingField((current) => (current === key ? null : current));
+  };
+
   const optionValueLabel = (pet: QuotePet, key: string) =>
     isBinaryOption(key)
       ? pet.options[key]
@@ -210,70 +251,6 @@ export default function QuoteSection({
     );
     toast.success(t("cart.added"));
     navigate("/carrinho");
-  };
-
-  // Último recurso: monta o pedido e abre o WhatsApp.
-  const buildWhatsappMessage = () => {
-    const lines: string[] = [t("quote.message.intro")];
-    pets.forEach((pet) => {
-      lines.push(
-        t("quote.message.item", {
-          product: t(`products.${pet.product}.name`),
-          type: t(`quote.petType.${pet.type}`),
-          name: pet.name.trim() || "-",
-        }),
-      );
-      lines.push(t("quote.message.itemOptions", { options: optionsSummary(pet) || t("quote.message.none") }));
-      answersOf(pet).forEach((answer) => lines.push(`${answer.label}: ${answer.value}`));
-    });
-    if (discount > 0) lines.push(t("quote.message.discount", { value: brl(discount) }));
-    lines.push(t("quote.message.count", { count: String(count) }));
-    lines.push(t("quote.message.estimate", { value: brl(total) }));
-    const photoCount = pets.reduce((sum, pet) => sum + pet.photos.length, 0);
-    if (photoCount > 0) lines.push(t("quote.message.photos", { count: String(photoCount) }));
-    lines.push(t("quote.message.closing"));
-    return lines.join("\n");
-  };
-
-  const sendWhatsapp = () => {
-    if (pets.some((pet) => !pet.name.trim())) {
-      setError(t("quote.required.petName"));
-      return;
-    }
-    if (hasMissingAnswer()) {
-      setError(t("products.detail.formRequired"));
-      return;
-    }
-    setError(null);
-    const message = buildWhatsappMessage();
-    window.open(waLink(message), "_blank", "noopener,noreferrer");
-    createLead({
-      product: pets.length === 1 ? t(`products.${pets[0].product}.name`) : t("products.title"),
-      petCount: count,
-      pets: pets.map((pet) => ({ type: pet.type, name: pet.name.trim() })),
-      options: [...new Set(pets.flatMap((pet) => optionsOf(pet.product).filter((key) => pet.options[key])))],
-      unitPrice: average,
-      totalPrice: total,
-      customerName: "",
-      phone: "",
-      cep: "",
-      photoUrls: pets.flatMap((pet) => pet.photos.map((photo) => photo.url)),
-      whatsappMessage: message,
-      payment: "",
-      items: pets.map((pet) => ({
-        product: t(`products.${pet.product}.name`),
-        type: pet.type,
-        name: pet.name.trim(),
-        options: optionsOf(pet.product).filter(
-          (key) => pet.options[key] || (key === "base" && pet.options.nameOnBase),
-        ),
-        photos: pet.photos.map((photo) => photo.url),
-        answers: answersOf(pet),
-        unitPrice: unitPrice(pet),
-      })),
-    }).catch((e) => {
-      console.error("Falha ao salvar o pedido:", e);
-    });
   };
 
   return (
@@ -531,6 +508,55 @@ export default function QuoteSection({
                                     className={inputClass}
                                   />
                                 )}
+                                {field.type === "file" && (
+                                  <div>
+                                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                                      {selectedValues.map((url) => (
+                                        <div key={url} className="relative">
+                                          <img
+                                            src={url}
+                                            alt=""
+                                            className="h-16 w-16 rounded-xl border-2 border-brand-charcoal object-cover"
+                                          />
+                                          <button
+                                            type="button"
+                                            aria-label={t("quote.photos.remove")}
+                                            onClick={() =>
+                                              updateAnswer(
+                                                pet.id,
+                                                field.id,
+                                                selectedValues.filter((item) => item !== url),
+                                              )
+                                            }
+                                            className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-brand-charcoal bg-white text-brand-charcoal"
+                                          >
+                                            <X className="h-3 w-3" />
+                                          </button>
+                                        </div>
+                                      ))}
+                                      {selectedValues.length < CONFIG.maxPhotosPerPet && (
+                                        <label className="flex h-16 w-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-brand-charcoal bg-white text-brand-charcoal transition-colors hover:bg-brand-light-pink">
+                                          <ImagePlus className="h-5 w-5" />
+                                          <input
+                                            type="file"
+                                            accept="image/png,image/jpeg,image/webp,image/gif"
+                                            multiple
+                                            className="hidden"
+                                            onChange={(e) => {
+                                              onAnswerFiles(pet.id, field.id, e.target.files);
+                                              e.target.value = "";
+                                            }}
+                                          />
+                                        </label>
+                                      )}
+                                    </div>
+                                    {uploadingField === `${pet.id}:${field.id}` && (
+                                      <p className="mt-2 text-xs font-semibold text-brand-teal">
+                                        {t("quote.photos.uploading")}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
                                 {field.type === "dropdown" && (
                                   <select
                                     value={value}
@@ -682,16 +708,6 @@ export default function QuoteSection({
             {t("cart.add")}
           </button>
           <p className="text-center text-xs text-muted">{t("quote.submitHint")}</p>
-          <p className="text-center text-xs text-muted">
-            <button
-              type="button"
-              onClick={sendWhatsapp}
-              className="inline-flex items-center gap-1.5 font-semibold text-brand-charcoal underline decoration-brand-pink decoration-2 underline-offset-2"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              {t("checkout.whatsapp")}
-            </button>
-          </p>
         </Reveal>
       </div>
     </section>

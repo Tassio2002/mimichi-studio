@@ -18,7 +18,8 @@ export type ProductFormFieldType =
   | "choice"
   | "checkboxes"
   | "dropdown"
-  | "date";
+  | "date"
+  | "file";
 
 export interface ProductFormField {
   id: string;
@@ -47,12 +48,19 @@ export interface QuotePet {
 
 export interface PricingSettings extends Pricing {}
 
+export interface Upsell {
+  id: string;
+  product: ProductSlug;
+  discountPercent: number;
+}
+
 export interface ProductPageSettings {
   longDesc?: string;
   includes?: string[];
   measures?: { height?: string; weight?: string };
   photos?: string[];
   form?: ProductFormSettings;
+  upsells?: Upsell[];
 }
 
 export interface CatalogPhoto {

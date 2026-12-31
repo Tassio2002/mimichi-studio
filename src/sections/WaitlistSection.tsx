@@ -16,7 +16,7 @@ interface WaitPet {
 }
 
 export default function WaitlistSection() {
-  const { t, waLink } = useSite();
+  const { t } = useSite();
   const toast = useToast();
   const fee = CONFIG.waitlist.fee;
 
@@ -52,7 +52,6 @@ export default function WaitlistSection() {
     }
     setError(null);
     const message = buildMessage();
-    window.open(waLink(message), "_blank", "noopener,noreferrer");
     createWaitlistLead({
       petCount: pets.length,
       pets: pets.map((pet) => ({ type: pet.type, name: pet.name.trim() })),

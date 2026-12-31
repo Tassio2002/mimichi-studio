@@ -18,6 +18,7 @@ import type {
   ProductFormFieldType,
   ProductFormSettings,
   ProductPageSettings,
+  Upsell,
 } from "../lib/types";
 
 interface FormDraft {
@@ -32,6 +33,7 @@ interface PageDraft {
   measures: { height: string; weight: string };
   photos: string[];
   form: FormDraft;
+  upsells: Upsell[];
 }
 
 type Pages = Record<ProductSlug, PageDraft>;
@@ -43,6 +45,7 @@ const FIELD_TYPES: { value: ProductFormFieldType; label: string }[] = [
   { value: "checkboxes", label: "Caixas de seleção" },
   { value: "dropdown", label: "Lista suspensa" },
   { value: "date", label: "Data" },
+  { value: "file", label: "Arquivo (imagens)" },
 ];
 
 const TYPE_VALUES = FIELD_TYPES.map((item) => item.value);
@@ -87,6 +90,28 @@ function normalizeForm(raw: ProductFormSettings | undefined): FormDraft {
   };
 }
 
+function newUpsellId() {
+  return `upsell-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
+}
+
+function normalizeUpsells(raw: unknown, slug: ProductSlug): Upsell[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const item = entry as Partial<Upsell>;
+    const product = PRODUCT_ORDER.find((candidate) => candidate === item.product);
+    if (!product || product === slug) return [];
+    const discount = Number(item.discountPercent);
+    return [
+      {
+        id: typeof item.id === "string" && item.id ? item.id : newUpsellId(),
+        product,
+        discountPercent: Number.isFinite(discount) ? Math.min(100, Math.max(0, discount)) : 0,
+      },
+    ];
+  });
+}
+
 function normalize(source: Record<string, ProductPageSettings>): Pages {
   return Object.fromEntries(
     PRODUCT_ORDER.map((slug) => {
@@ -101,6 +126,7 @@ function normalize(source: Record<string, ProductPageSettings>): Pages {
           measures: { height: page.measures?.height ?? "", weight: page.measures?.weight ?? "" },
           photos: Array.isArray(page.photos) ? page.photos.filter(Boolean) : [],
           form: normalizeForm(page.form),
+          upsells: normalizeUpsells(page.upsells, slug),
         },
       ];
     }),
@@ -191,6 +217,26 @@ export default function ProductsTab({ code }: { code: string }) {
       [fields[index], fields[target]] = [fields[target], fields[index]];
       return { ...current, [slug]: { ...current[slug], form: { ...current[slug].form, fields } } };
     });
+
+  const updateUpsell = (slug: ProductSlug, upsellId: string, patch: Partial<Upsell>) =>
+    update(slug, {
+      upsells: pages[slug].upsells.map((item) =>
+        item.id === upsellId ? { ...item, ...patch } : item,
+      ),
+    });
+
+  const addUpsell = (slug: ProductSlug) => {
+    const options = PRODUCT_ORDER.filter((candidate) => candidate !== slug);
+    const used = new Set(pages[slug].upsells.map((item) => item.product));
+    const product = options.find((candidate) => !used.has(candidate)) ?? options[0];
+    if (!product) return;
+    update(slug, {
+      upsells: [
+        ...pages[slug].upsells,
+        { id: newUpsellId(), product, discountPercent: 10 },
+      ],
+    });
+  };
 
   const upload = async (slug: ProductSlug, files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -471,6 +517,12 @@ export default function ProductsTab({ code }: { code: string }) {
                       </label>
                     </div>
 
+                    {field.type === "file" && (
+                      <p className="text-xs text-muted">
+                        O cliente envia imagens (JPG, PNG, WEBP ou GIF) de até 10 MB cada, no máximo 10.
+                      </p>
+                    )}
+
                     {hasOptions(field.type) && (
                       <div>
                         <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-brand-charcoal/60">
@@ -530,6 +582,91 @@ export default function ProductsTab({ code }: { code: string }) {
               >
                 <Plus className="h-4 w-4" />
                 Adicionar pergunta
+              </button>
+            </div>
+
+            {/* Upsells: recomendações que aparecem no carrinho */}
+            <div className="rounded-2xl border-2 border-dashed border-brand-charcoal bg-brand-cream p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-brand-pink">
+                Upsells (recomendações)
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Estes produtos aparecem no carrinho com desconto quando este produto é o mais caro
+                do carrinho. Se o cliente remover este produto, o upsell volta ao preço normal.
+              </p>
+
+              {page.upsells.length === 0 && (
+                <p className="mt-3 rounded-xl bg-white px-3 py-2 text-xs text-muted">
+                  Nenhum upsell ainda. Clique em “+ adicionar upsell” para começar.
+                </p>
+              )}
+
+              <div className="mt-3 space-y-2">
+                {page.upsells.map((upsell) => (
+                  <div
+                    key={upsell.id}
+                    className="grid gap-2 rounded-2xl border-2 border-brand-charcoal/40 bg-white p-3 sm:grid-cols-[1fr_140px_auto] sm:items-end"
+                  >
+                    <label>
+                      <AdminLabel>Produto de upsell</AdminLabel>
+                      <select
+                        value={upsell.product}
+                        onChange={(e) =>
+                          updateUpsell(slug, upsell.id, {
+                            product: e.target.value as ProductSlug,
+                          })
+                        }
+                        className="h-11 w-full rounded-xl border-2 border-brand-charcoal bg-brand-cream px-3 text-sm text-brand-charcoal outline-none"
+                      >
+                        {PRODUCT_ORDER.filter((candidate) => candidate !== slug).map(
+                          (candidate) => (
+                            <option key={candidate} value={candidate}>
+                              {t(`products.${candidate}.name`)}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                    <label>
+                      <AdminLabel>Desconto (%)</AdminLabel>
+                      <AdminInput
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={String(upsell.discountPercent)}
+                        onChange={(e) => {
+                          const value = Number(e.target.value);
+                          updateUpsell(slug, upsell.id, {
+                            discountPercent: Number.isFinite(value)
+                              ? Math.min(100, Math.max(0, value))
+                              : 0,
+                          });
+                        }}
+                      />
+                    </label>
+                    <SmallButton
+                      ariaLabel="Remover upsell"
+                      tone="danger"
+                      onClick={() =>
+                        update(slug, {
+                          upsells: page.upsells.filter((item) => item.id !== upsell.id),
+                        })
+                      }
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </SmallButton>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => addUpsell(slug)}
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-dashed border-brand-charcoal bg-white px-4 py-2.5 font-display text-sm font-bold text-brand-charcoal transition-colors hover:bg-brand-light-pink"
+              >
+                <Plus className="h-4 w-4" />
+                Adicionar upsell
               </button>
             </div>
           </AdminCard>

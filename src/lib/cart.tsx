@@ -19,6 +19,10 @@ export interface CartItem {
   options: Record<string, boolean>;
   photos: string[];
   answers: ItemAnswer[];
+  // Id do produto principal quando este item entrou como upsell.
+  upsellOf?: string;
+  // Desconto (%) do upsell enquanto o produto principal estiver no carrinho.
+  upsellDiscount?: number;
 }
 
 type NewCartItem = Omit<CartItem, "id">;
@@ -73,6 +77,8 @@ function loadCart(): CartItem[] {
               )
               .map((answer) => ({ label: answer.label, value: answer.value }))
           : [],
+        upsellOf: typeof item.upsellOf === "string" ? item.upsellOf : undefined,
+        upsellDiscount: typeof item.upsellDiscount === "number" ? item.upsellDiscount : undefined,
       }));
   } catch {
     return [];
@@ -106,7 +112,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const removeItem = useCallback((id: string) => {
-    setItems((current) => current.filter((item) => item.id !== id));
+    setItems((current) =>
+      current
+        .filter((item) => item.id !== id)
+        // Sem o produto principal, o upsell volta ao preço normal.
+        .map((item) =>
+          item.upsellOf === id ? { ...item, upsellOf: undefined, upsellDiscount: undefined } : item,
+        ),
+    );
   }, []);
 
   const clear = useCallback(() => setItems([]), []);

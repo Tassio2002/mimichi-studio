@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, MessageCircle, PawPrint, Ruler, ShoppingCart, Truck } from "lucide-react";
+import { ArrowLeft, Check, PawPrint, Ruler, ShoppingCart, Truck } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Reveal from "../components/Reveal";
@@ -154,7 +154,7 @@ const GALLERY_ICON: Record<ProductSlug, string> = {
 export default function ProductPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { t, pricing, productPages, cta, waLink, slots } = useSite();
+  const { t, pricing, productPages, cta, slots } = useSite();
   const [shippingChoice, setShippingChoice] = useState<ShippingChoice | null>(null);
 
   const valid = PRODUCT_ORDER.includes(slug as ProductSlug);
@@ -183,19 +183,6 @@ export default function ProductPage() {
 
   const installmentTotal = product.price * pricing.installments.multiplier;
   const each = installmentTotal / pricing.installments.count;
-
-  const orderHref =
-    shippingChoice && shippingChoice.option.price != null
-      ? waLink(
-          t("products.detail.waMessage", {
-            product: t(`products.${productSlug}.name`),
-            cep: shippingChoice.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2"),
-            service: serviceLabel(shippingChoice.option),
-            value: brl(shippingChoice.option.price),
-            days: deliveryLabel(shippingChoice.option, t),
-          }),
-        )
-      : cta.href;
 
   const goBack = () => {
     if (window.history.length > 1) navigate(-1);
@@ -330,15 +317,6 @@ export default function ProductPage() {
                       <ShoppingCart className="h-5 w-5" />
                       {t("cart.add")}
                     </button>
-                    <a
-                      href={orderHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-brand-charcoal bg-white px-6 py-3 font-display text-sm font-bold text-brand-charcoal shadow-comic-sm transition-all hover:-translate-y-0.5 hover:shadow-comic"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      {t("checkout.whatsapp")}
-                    </a>
                   </>
                 )}
               </div>

@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, PawPrint, ShoppingBag } from "lucide-react";
 import Reveal from "../components/Reveal";
-import { WhatsAppIcon } from "../components/icons";
 import { useSite } from "../lib/site";
 
 export default function CtaBannerSection() {
@@ -23,25 +22,14 @@ export default function CtaBannerSection() {
               </h2>
               <p className="mt-2 max-w-xl text-sm text-white/95">{t("cta.text")}</p>
               <div className="mt-5 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-                <a
-                  href={cta.href}
-                  target="_blank"
-                  rel="noreferrer"
+                <Link
+                  to={quoteHref}
                   className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-brand-charcoal bg-white px-6 py-3 font-display text-sm font-bold text-brand-charcoal shadow-comic-sm transition-all hover:-translate-y-0.5 hover:shadow-comic"
                 >
-                  <WhatsAppIcon className="h-5 w-5 text-brand-whatsapp" />
-                  {cta.waitlist ? cta.label : t("cta.whatsapp")}
-                </a>
-                {!cta.waitlist && (
-                  <Link
-                    to={quoteHref}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-white px-6 py-3 font-display text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-white/10"
-                  >
-                    <ShoppingBag className="h-5 w-5" />
-                    {t("common.makeBudget")}
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                )}
+                  <ShoppingBag className="h-5 w-5 text-brand-pink" />
+                  {cta.waitlist ? cta.label : t("common.makeBudget")}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
             </div>
             {detailPhoto ? (

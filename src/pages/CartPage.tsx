@@ -6,7 +6,7 @@ import {
   Check,
   CreditCard,
   MapPin,
-  MessageCircle,
+  Plus,
   ShoppingCart,
   Trash2,
   Truck,
@@ -19,9 +19,10 @@ import Reveal from "../components/Reveal";
 import { useSite } from "../lib/site";
 import { useCart } from "../lib/cart";
 import { checkoutOrder, fetchPaymentsStatus, quoteShipping, type CheckoutPayload } from "../lib/api";
-import { PAYMENT_METHODS, type PaymentMethodId } from "../lib/config";
+import { PAYMENT_METHODS, PRODUCT_ORDER, type PaymentMethodId } from "../lib/config";
 import { brl } from "../lib/format";
-import { cartSummary, unitPriceOf } from "../lib/pricing";
+import { cartSummary, itemPrice, unitPriceOf } from "../lib/pricing";
+import { useToast } from "../lib/toast";
 import {
   deliveryLabel,
   formatCep,
@@ -29,7 +30,7 @@ import {
   shippingErrorCode,
   sortByPrice,
 } from "../lib/shipping";
-import type { ShippingOption, ShippingQuote } from "../lib/types";
+import type { ShippingOption, ShippingQuote, Upsell } from "../lib/types";
 
 const CHECKOUT_ERRORS = [
   "payment_unavailable",
@@ -48,8 +49,9 @@ const CHECKOUT_ERRORS = [
 const optionValue = (option: ShippingOption) => `${option.id}::${option.company}::${option.name}`;
 
 export default function CartPage() {
-  const { t, pricing, waLink } = useSite();
-  const { items, removeItem, clear } = useCart();
+  const { t, pricing, productPages } = useSite();
+  const { items, removeItem, clear, addItems } = useCart();
+  const toast = useToast();
 
   const [cep, setCep] = useState(() =>
     typeof window === "undefined" ? "" : (localStorage.getItem("mimichi_cep") ?? ""),
@@ -88,6 +90,47 @@ export default function CartPage() {
   }, [itemsKey]);
 
   const summary = cartSummary(items, pricing);
+
+  // Upsells do produto mais caro do carrinho (itens ligados a um principal não contam).
+  const mainItem = (() => {
+    let best: (typeof items)[number] | null = null;
+    let bestPrice = -1;
+    items.forEach((item) => {
+      if (item.upsellOf && items.some((other) => other.id === item.upsellOf)) return;
+      const price = unitPriceOf(item.product, item.options, pricing);
+      if (price > bestPrice) {
+        best = item;
+        bestPrice = price;
+      }
+    });
+    return best as (typeof items)[number] | null;
+  })();
+  const upsellOffers: Upsell[] = mainItem
+    ? (productPages[mainItem.product]?.upsells ?? []).filter(
+        (upsell) =>
+          upsell &&
+          PRODUCT_ORDER.includes(upsell.product) &&
+          upsell.product !== mainItem.product &&
+          !items.some((item) => item.upsellOf === mainItem.id && item.product === upsell.product),
+      )
+    : [];
+
+  const addUpsell = (mainId: string, upsell: Upsell) => {
+    addItems([
+      {
+        product: upsell.product,
+        type: "other",
+        name: t(`products.${upsell.product}.name`),
+        options: {},
+        photos: [],
+        answers: [],
+        upsellOf: mainId,
+        upsellDiscount: upsell.discountPercent,
+      },
+    ]);
+    toast.success(t("cart.upsell.added"));
+  };
+
   const shippingOptionsOf = (itemId: string) =>
     sortByPrice((quotes[itemId]?.options ?? []).filter((option) => option.price != null));
   const shippingReady = items.length > 0 && items.every((item) => Boolean(selected[item.id]));
@@ -175,6 +218,9 @@ export default function CartPage() {
     const payload: CheckoutPayload = {
       items: items.map((item) => {
         const option = selected[item.id];
+        const parentIndex = item.upsellOf
+          ? items.findIndex((other) => other.id === item.upsellOf)
+          : -1;
         return {
           product: item.product,
           productName: t(`products.${item.product}.name`),
@@ -183,6 +229,7 @@ export default function CartPage() {
           options: item.options,
           photos: item.photos,
           answers: item.answers ?? [],
+          ...(parentIndex >= 0 ? { upsellOf: parentIndex } : {}),
           shipping: {
             service_id: option?.id ?? 0,
             name: option?.name ?? "",
@@ -219,39 +266,6 @@ export default function CartPage() {
       );
       setSubmitting(false);
     }
-  };
-
-  const sendWhatsapp = () => {
-    const lines: string[] = [t("checkout.wa.intro")];
-    items.forEach((item) => {
-      lines.push(
-        t("quote.message.item", {
-          product: t(`products.${item.product}.name`),
-          type: t(`quote.petType.${item.type}`),
-          name: item.name,
-        }),
-      );
-      (item.answers ?? []).forEach((answer) => lines.push(`${answer.label}: ${answer.value}`));
-      const option = selected[item.id];
-      if (option) {
-        lines.push(
-          t("checkout.wa.shipping", { service: serviceLabel(option), value: brl(option.price ?? 0) }),
-        );
-      }
-    });
-    lines.push(
-      t("checkout.wa.totals", {
-        items: brl(summary.itemsTotal),
-        shipping: shippingReady ? brl(shippingTotal) : "-",
-        total: shippingReady ? brl(total) : "-",
-      }),
-    );
-    if (payment) lines.push(t("quote.message.payment", { value: t(`payment.${payment}`) }));
-    if (customer.name.trim()) lines.push(t("quote.message.name", { name: customer.name.trim() }));
-    if (customer.phone.trim()) lines.push(t("quote.message.phone", { phone: customer.phone.trim() }));
-    if (cep.trim()) lines.push(t("quote.message.cep", { cep: cep.trim() }));
-    lines.push(t("quote.message.closing"));
-    window.open(waLink(lines.join("\n")), "_blank", "noopener,noreferrer");
   };
 
   const inputClass =
@@ -301,7 +315,11 @@ export default function CartPage() {
                 </p>
                 <div className="space-y-3">
                   {items.map((item) => {
-                    const price = unitPriceOf(item.product, item.options, pricing);
+                    const originalPrice = unitPriceOf(item.product, item.options, pricing);
+                    const price = itemPrice(item, pricing, items);
+                    const parent = item.upsellOf
+                      ? items.find((other) => other.id === item.upsellOf)
+                      : undefined;
                     const selectedOptions = Object.keys(item.options).filter(
                       (key) => item.options[key],
                     );
@@ -318,6 +336,13 @@ export default function CartPage() {
                             <p className="mt-0.5 text-sm text-muted">
                               {t(`quote.petType.${item.type}`)} · {item.name}
                             </p>
+                            {parent && (
+                              <p className="mt-1 inline-block rounded-full bg-brand-light-pink px-2 py-0.5 text-[11px] font-bold text-brand-charcoal">
+                                {t("cart.upsell.linked", {
+                                  product: t(`products.${parent.product}.name`),
+                                })}
+                              </p>
+                            )}
                             {selectedOptions.length > 0 && (
                               <p className="mt-1 text-xs text-muted">
                                 {selectedOptions.map((key) => t(`quote.option.${key}`)).join(", ")}
@@ -350,6 +375,11 @@ export default function CartPage() {
                           </div>
                           <div className="flex shrink-0 flex-col items-end gap-2">
                             <span className="rounded-full border-2 border-brand-charcoal bg-white px-3 py-0.5 font-display text-xs font-extrabold shadow-comic-sm">
+                              {price < originalPrice && (
+                                <span className="mr-1.5 font-body font-normal text-muted line-through">
+                                  {brl(originalPrice)}
+                                </span>
+                              )}
                               {brl(price)}
                             </span>
                             <button
@@ -373,6 +403,61 @@ export default function CartPage() {
                   + {t("cart.addMore")}
                 </Link>
               </div>
+
+              {/* Upsells do produto mais caro */}
+              {mainItem && upsellOffers.length > 0 && (
+                <div className="rounded-3xl border-2 border-brand-charcoal bg-brand-light-pink/60 p-5 shadow-comic-sm">
+                  <p className="flex items-center gap-2 font-display text-sm font-extrabold uppercase tracking-wide text-brand-pink">
+                    <Plus className="h-4 w-4" />
+                    {t("cart.upsell.title")}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">
+                    {t("cart.upsell.hint", {
+                      product: t(`products.${mainItem.product}.name`),
+                    })}
+                  </p>
+                  <div className="mt-3 space-y-2">
+                    {upsellOffers.map((upsell) => {
+                      const original = unitPriceOf(upsell.product, {}, pricing);
+                      const percent = Math.min(100, Math.max(0, upsell.discountPercent || 0));
+                      const discounted = Math.round(original * (1 - percent / 100) * 100) / 100;
+                      return (
+                        <div
+                          key={upsell.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-brand-charcoal bg-white p-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-display text-sm font-extrabold">
+                              {t(`products.${upsell.product}.name`)}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted">
+                              {percent > 0 && (
+                                <span className="mr-1.5 line-through">{brl(original)}</span>
+                              )}
+                              <span className="font-display font-extrabold text-brand-teal">
+                                {brl(discounted)}
+                              </span>
+                              {percent > 0 && (
+                                <span className="ml-1.5 rounded-full bg-brand-pink px-2 py-0.5 text-[10px] font-bold text-white">
+                                  {t("cart.upsell.discount", { percent: String(percent) })}
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => addUpsell(mainItem.id, upsell)}
+                            className="inline-flex items-center gap-1.5 rounded-full border-2 border-brand-charcoal bg-brand-teal px-4 py-2 font-display text-xs font-bold text-white shadow-comic-sm transition-all hover:-translate-y-0.5"
+                          >
+                            <Plus className="h-4 w-4" />
+                            {t("cart.upsell.add")}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* 2. Frete */}
               <div className="rounded-3xl border-2 border-brand-charcoal bg-white p-5 shadow-comic-sm">
@@ -670,17 +755,6 @@ export default function CartPage() {
                 {submitting ? t("checkout.processing") : t("checkout.submit")}
               </button>
 
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={sendWhatsapp}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-charcoal underline decoration-brand-pink decoration-2 underline-offset-2"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  {t("checkout.whatsapp")}
-                </button>
-                <p className="mt-1 text-xs text-muted">{t("checkout.whatsappHint")}</p>
-              </div>
             </div>
           )}
         </div>

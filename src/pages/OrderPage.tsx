@@ -8,7 +8,6 @@ import {
   Clock,
   Copy,
   ExternalLink,
-  MessageCircle,
   RefreshCw,
   Truck,
 } from "lucide-react";
@@ -36,7 +35,7 @@ function shippingAsOption(shipping: OrderShipping) {
 
 export default function OrderPage() {
   const { token = "" } = useParams();
-  const { t, waLink } = useSite();
+  const { t } = useSite();
   const queryClient = useQueryClient();
   const [checking, setChecking] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -129,15 +128,6 @@ export default function OrderPage() {
           {!isLoading && (error || !order) && (
             <div className="mt-8 rounded-3xl border-2 border-brand-charcoal bg-white p-6 text-center shadow-comic-sm">
               <p className="text-sm text-muted">{t("order.notFound")}</p>
-              <a
-                href={waLink()}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 inline-flex items-center justify-center gap-2 rounded-full border-2 border-brand-charcoal bg-brand-whatsapp px-5 py-3 font-display text-sm font-bold text-white shadow-comic-sm"
-              >
-                <MessageCircle className="h-4 w-4" />
-                {t("order.whatsapp")}
-              </a>
             </div>
           )}
 
@@ -399,17 +389,6 @@ export default function OrderPage() {
                 </p>
               </div>
 
-              <div className="text-center">
-                <a
-                  href={waLink(t("order.whatsappMessage", { id: order.id }))}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-brand-charcoal bg-brand-whatsapp px-5 py-3 font-display text-sm font-bold text-white shadow-comic-sm transition-all hover:-translate-y-0.5"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  {t("order.whatsapp")}
-                </a>
-              </div>
             </div>
           )}
         </div>

@@ -842,6 +842,23 @@ app.post("/api/orders/checkout", async (req, res) => {
     });
   }
 
+  // Upsell: aplica o desconto configurado no admin só se o produto principal
+  // indicado pelo cliente estiver no pedido.
+  for (let index = 0; index < items.length; index++) {
+    const parentIndex = rawItems[index]?.upsellOf;
+    if (!Number.isInteger(parentIndex) || parentIndex < 0 || parentIndex >= items.length || parentIndex === index) continue;
+    const parentSlug = items[parentIndex].product;
+    const configured = db.settings?.product_pages?.[parentSlug]?.upsells;
+    if (!Array.isArray(configured)) continue;
+    const match = configured.find((u) => u && u.product === items[index].product);
+    if (!match) continue;
+    const percent = clampNumber(match.discountPercent, 0, 0, 100);
+    if (percent <= 0) continue;
+    items[index].unit_price = round2(items[index].unit_price * (1 - percent / 100));
+    items[index].upsell_of = parentSlug;
+    items[index].upsell_discount_percent = percent;
+  }
+
   const count = items.length;
   const discount = pricing.petDiscounts[Math.min(count, pricing.petDiscounts.length) - 1] ?? 0;
   const subtotal = round2(items.reduce((sum, item) => sum + item.unit_price, 0));
