@@ -4,7 +4,8 @@ import { ArrowDown, ArrowUp, Copy, ImagePlus, Plus, Trash2, X } from "lucide-rea
 import { adminApi, uploadPhoto } from "../lib/api";
 import { useSite } from "../lib/site";
 import { useToast } from "../lib/toast";
-import { PRODUCT_ORDER, type ProductSlug } from "../lib/config";
+import { DEFAULT_PRICING, PRODUCT_ORDER, type Pricing, type ProductSlug } from "../lib/config";
+import { brl } from "../lib/format";
 import {
   AdminCard,
   AdminInput,
@@ -133,15 +134,58 @@ function normalize(source: Record<string, ProductPageSettings>): Pages {
   ) as Pages;
 }
 
+function MoneyInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label>
+      <AdminLabel>{label}</AdminLabel>
+      <AdminInput
+        type="number"
+        min={0}
+        step="0.01"
+        value={Number.isFinite(value) ? value : 0}
+        onChange={(e) => onChange(Number.parseFloat(e.target.value) || 0)}
+      />
+    </label>
+  );
+}
+
 export default function ProductsTab({ code }: { code: string }) {
-  const { t, productPages } = useSite();
+  const { t, productPages, pricing } = useSite();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [pages, setPages] = useState<Pages>(() => normalize(productPages));
+  const [pricingState, setPricingState] = useState<Pricing>(pricing);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<ProductSlug | null>(null);
 
   useEffect(() => setPages(normalize(productPages)), [productPages]);
+  useEffect(() => setPricingState(pricing), [pricing]);
+
+  const setProductPrice = (slug: ProductSlug, price: number) =>
+    setPricingState((current) => ({
+      ...current,
+      products: { ...current.products, [slug]: { ...current.products[slug], price } },
+    }));
+
+  const setOptionPrice = (key: string, price: number) =>
+    setPricingState((current) => ({
+      ...current,
+      optionPrices: { ...current.optionPrices, [key]: price },
+    }));
+
+  const setDiscount = (index: number, value: number) =>
+    setPricingState((current) => ({
+      ...current,
+      petDiscounts: current.petDiscounts.map((item, i) => (i === index ? value : item)),
+    }));
 
   const update = (slug: ProductSlug, patch: Partial<Pages[ProductSlug]>) =>
     setPages((current) => ({ ...current, [slug]: { ...current[slug], ...patch } }));
@@ -263,6 +307,7 @@ export default function ProductsTab({ code }: { code: string }) {
     setSaving(true);
     try {
       await adminApi.saveSetting("product_pages", pages);
+      await adminApi.saveSetting("pricing", pricingState);
       await queryClient.invalidateQueries({ queryKey: ["site"] });
       toast.success(t("admin.saved"));
     } catch {
@@ -280,6 +325,14 @@ export default function ProductsTab({ code }: { code: string }) {
         return (
           <AdminCard key={slug} className="space-y-4">
             <h3 className="font-display text-base font-extrabold">{t(`products.${slug}.name`)}</h3>
+
+            <div className="max-w-[220px]">
+              <MoneyInput
+                label={t("admin.products.price")}
+                value={pricingState.products[slug].price}
+                onChange={(price) => setProductPrice(slug, price)}
+              />
+            </div>
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-brand-pink">
@@ -672,6 +725,129 @@ export default function ProductsTab({ code }: { code: string }) {
           </AdminCard>
         );
       })}
+
+      <AdminCard className="space-y-5">
+        <h3 className="font-display text-base font-extrabold">
+          {t("admin.products.pricingExtra")}
+        </h3>
+
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-brand-pink">
+            {t("admin.prices.options")}
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-3">
+            {Object.keys(DEFAULT_PRICING.optionPrices).map((key) => (
+              <MoneyInput
+                key={key}
+                label={t(`quote.option.${key}`)}
+                value={pricingState.optionPrices[key] ?? 0}
+                onChange={(price) => setOptionPrice(key, price)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-brand-pink">
+            {t("admin.prices.discounts")}
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            Desconto aplicado no valor de cada pet conforme a quantidade no carrinho.
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-4">
+            {pricingState.petDiscounts.map((value, index) => (
+              <MoneyInput
+                key={index}
+                label={t("admin.prices.discountItem", { count: index + 1 })}
+                value={value}
+                onChange={(next) => setDiscount(index, next)}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-brand-pink">
+            {t("admin.prices.shipping")}
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-3">
+            <MoneyInput
+              label={t("admin.prices.min")}
+              value={pricingState.shipping.min}
+              onChange={(min) =>
+                setPricingState((c) => ({ ...c, shipping: { ...c.shipping, min } }))
+              }
+            />
+            <MoneyInput
+              label={t("admin.prices.max")}
+              value={pricingState.shipping.max}
+              onChange={(max) =>
+                setPricingState((c) => ({ ...c, shipping: { ...c.shipping, max } }))
+              }
+            />
+            <MoneyInput
+              label={t("admin.prices.freeFrom")}
+              value={pricingState.shipping.freeFrom}
+              onChange={(freeFrom) =>
+                setPricingState((c) => ({ ...c, shipping: { ...c.shipping, freeFrom } }))
+              }
+            />
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-brand-pink">
+            {t("admin.prices.installments")}
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <label>
+              <AdminLabel>{t("admin.prices.installmentsCount")}</AdminLabel>
+              <AdminInput
+                type="number"
+                min={1}
+                step="1"
+                value={pricingState.installments.count}
+                onChange={(e) =>
+                  setPricingState((c) => ({
+                    ...c,
+                    installments: {
+                      ...c.installments,
+                      count: Number.parseInt(e.target.value, 10) || 1,
+                    },
+                  }))
+                }
+              />
+            </label>
+            <label>
+              <AdminLabel>{t("admin.prices.installmentsMultiplier")}</AdminLabel>
+              <AdminInput
+                type="number"
+                min={1}
+                step="0.01"
+                value={pricingState.installments.multiplier}
+                onChange={(e) =>
+                  setPricingState((c) => ({
+                    ...c,
+                    installments: {
+                      ...c.installments,
+                      multiplier: Number.parseFloat(e.target.value) || 1,
+                    },
+                  }))
+                }
+              />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Exemplo: {brl(pricingState.products.miniatura.price)} em{" "}
+            {pricingState.installments.count}x de{" "}
+            {brl(
+              (pricingState.products.miniatura.price * pricingState.installments.multiplier) /
+                pricingState.installments.count,
+            )}
+            .
+          </p>
+        </div>
+      </AdminCard>
 
       <div className="flex justify-end">
         <SaveButton onClick={save} saving={saving}>

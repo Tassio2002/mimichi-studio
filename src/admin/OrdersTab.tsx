@@ -6,6 +6,7 @@ import { useSite } from "../lib/site";
 import { useToast } from "../lib/toast";
 import { brl } from "../lib/format";
 import { AdminCard, AdminInput, AdminLabel, SaveButton } from "./ui";
+import OnlineOrdersTab from "./OnlineOrdersTab";
 import type { QuoteLead, ShippingOption, ShippingQuote } from "../lib/types";
 
 const STATUSES = [
@@ -343,7 +344,7 @@ function LeadCard({ lead }: { lead: QuoteLead }) {
   );
 }
 
-export default function OrdersTab({ code }: { code: string }) {
+function LeadsList({ code }: { code: string }) {
   const { t } = useSite();
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin-leads", code],
@@ -364,6 +365,24 @@ export default function OrdersTab({ code }: { code: string }) {
       {data.map((lead) => (
         <LeadCard key={lead.id} lead={lead} />
       ))}
+    </div>
+  );
+}
+
+export default function OrdersTab({ code }: { code: string }) {
+  const { t } = useSite();
+  return (
+    <div className="space-y-8">
+      <section>
+        <h2 className="mb-3 font-display text-lg font-extrabold">{t("admin.orders.sectionLeads")}</h2>
+        <LeadsList code={code} />
+      </section>
+      <section>
+        <h2 className="mb-3 font-display text-lg font-extrabold">
+          {t("admin.tab.onlineOrders")}
+        </h2>
+        <OnlineOrdersTab code={code} />
+      </section>
     </div>
   );
 }

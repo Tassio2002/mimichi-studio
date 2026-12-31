@@ -5,13 +5,11 @@ import Footer from "../components/Footer";
 import { useSite } from "../lib/site";
 import { adminApi, adminCode } from "../lib/api";
 import OrdersTab from "../admin/OrdersTab";
-import OnlineOrdersTab from "../admin/OnlineOrdersTab";
 import PhotosTab from "../admin/PhotosTab";
 import FeedbacksTab from "../admin/FeedbacksTab";
 import ProductsTab from "../admin/ProductsTab";
 import SectionsTab from "../admin/SectionsTab";
 import TextsTab from "../admin/TextsTab";
-import PricesTab from "../admin/PricesTab";
 import SlotsTab from "../admin/SlotsTab";
 import WaitlistTab from "../admin/WaitlistTab";
 import ShippingTab from "../admin/ShippingTab";
@@ -21,13 +19,11 @@ const SESSION_KEY = "mimichi_admin_session";
 
 const TABS = [
   { key: "orders", label: "admin.tab.orders" },
-  { key: "onlineOrders", label: "admin.tab.onlineOrders" },
   { key: "photos", label: "admin.tab.photos" },
   { key: "feedbacks", label: "admin.tab.feedbacks" },
   { key: "products", label: "admin.tab.products" },
   { key: "sections", label: "admin.tab.sections" },
   { key: "texts", label: "admin.tab.texts" },
-  { key: "prices", label: "admin.tab.prices" },
   { key: "slots", label: "admin.tab.slots" },
   { key: "waitlist", label: "admin.tab.waitlist" },
   { key: "shipping", label: "admin.tab.shipping" },
@@ -147,13 +143,11 @@ export default function AdminPage() {
 
           <div className="mt-5">
             {tab === "orders" && <OrdersTab code={code} />}
-            {tab === "onlineOrders" && <OnlineOrdersTab code={code} />}
             {tab === "photos" && <PhotosTab code={code} />}
             {tab === "feedbacks" && <FeedbacksTab code={code} />}
             {tab === "products" && <ProductsTab code={code} />}
             {tab === "sections" && <SectionsTab code={code} />}
             {tab === "texts" && <TextsTab code={code} />}
-            {tab === "prices" && <PricesTab code={code} />}
             {tab === "slots" && <SlotsTab code={code} />}
             {tab === "waitlist" && <WaitlistTab code={code} />}
             {tab === "shipping" && <ShippingTab code={code} />}
