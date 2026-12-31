@@ -43,12 +43,17 @@ export default {
           "0%": { transform: "scale(.85)", opacity: "0" },
           "100%": { transform: "scale(1)", opacity: "1" },
         },
+        marquee: {
+          "0%": { transform: "translateX(0)" },
+          "100%": { transform: "translateX(-50%)" },
+        },
       },
       animation: {
         float: "float 4s ease-in-out infinite",
         "float-slow": "float-slow 7s ease-in-out infinite",
         wiggle: "wiggle 3s ease-in-out infinite",
         pop: "pop .4s cubic-bezier(.2,.9,.3,1.4) both",
+        marquee: "marquee 22s linear infinite",
       },
     },
   },

@@ -10,13 +10,12 @@ export default function Footer() {
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <div className="flex flex-col items-center gap-6 text-center md:flex-row md:items-start md:justify-between md:text-left">
           <div className="max-w-sm">
-            <div className="flex items-center justify-center gap-2.5 md:justify-start">
+            <div className="flex items-center justify-center md:justify-start">
               <img
                 src={CONFIG.brand.logoDark}
                 alt={CONFIG.brand.name}
                 className="h-9 w-auto brightness-0 invert"
               />
-              <span className="font-display text-lg font-extrabold">{CONFIG.brand.name}</span>
             </div>
             <p className="mt-3 text-sm text-white/70">{t("footer.tagline")}</p>
           </div>

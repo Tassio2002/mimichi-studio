@@ -11,7 +11,25 @@
   }
 }
 
+@keyframes marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    animation: none;
+  }
+}
+
 @layer utilities {
+  .marquee {
+    animation: marquee 22s linear infinite;
+  }
   .dots-bg {
     background-image:
       radial-gradient(rgba(255, 77, 142, 0.18) 1.5px, transparent 1.5px),

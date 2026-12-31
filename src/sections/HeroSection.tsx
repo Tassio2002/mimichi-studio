@@ -128,12 +128,13 @@ export default function HeroSection() {
         </div>
       </div>
 
-      {/* Barra de confiança */}
-      <div className="border-t-2 border-brand-charcoal bg-brand-light-pink">
-        <div className="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 py-3 sm:px-6 md:grid md:grid-cols-4 md:gap-3 md:overflow-visible">
-          {trust.map(({ icon: Icon, label }) => (
+      {/* Barra de confiança (rola sozinha no celular e no computador) */}
+      <div className="overflow-hidden border-t-2 border-brand-charcoal bg-brand-light-pink">
+        <div className="marquee flex w-max gap-2 py-3 hover:[animation-play-state:paused]">
+          {[...trust, ...trust].map(({ icon: Icon, label }, index) => (
             <span
-              key={label}
+              key={`${label}-${index}`}
+              aria-hidden={index >= trust.length}
               className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-brand-charcoal bg-white px-4 py-1.5 text-center text-xs font-bold text-brand-charcoal shadow-comic-sm"
             >
               <Icon className="h-3.5 w-3.5 text-brand-teal" />

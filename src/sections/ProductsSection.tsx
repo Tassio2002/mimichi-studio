@@ -58,7 +58,7 @@ export default function ProductsSection() {
         />
 
         {/* No celular, os cartões ficam numa fileira que desliza para o lado. */}
-        <div className="-mx-4 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:pb-0">
+        <div className="-mx-4 mt-8 flex snap-x snap-mandatory scroll-pl-4 gap-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:scroll-pl-6 sm:px-6 md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:pb-0">
           {PRODUCT_ORDER.map((slug, index) => {
             const product = pricing.products[slug];
             const style = CARD_STYLES[slug];
